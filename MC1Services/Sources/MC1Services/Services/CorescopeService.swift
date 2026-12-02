@@ -31,8 +31,8 @@ public struct CorescopeEvent: Sendable {
 public actor CorescopeService {
   /// UserDefaults key holding the CoreScope base URL. Empty disables the feature.
   public static let baseURLDefaultsKey = AppStorageKey.corescopeBaseURL.rawValue
-  /// Off until the user enters an instance.
-  public static let defaultBaseURL = ""
+  /// Fork default: Chris's local instance (upstream ships this blank).
+  public static let defaultBaseURL = "https://corescope.mspmesh.org"
 
   /// Seconds after send at which to poll. The last poll decides `.notSeen`.
   static let defaultPollOffsets: [TimeInterval] = [3, 8, 20, 45, 90]

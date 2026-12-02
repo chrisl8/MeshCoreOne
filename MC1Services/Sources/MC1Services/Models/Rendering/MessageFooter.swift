@@ -44,6 +44,8 @@ public struct MessageFooter: Sendable, Hashable {
   public let retryAttempt: Int
   public let maxRetryAttempts: Int
   public let sendCount: Int
+  /// The user armed persistent retry for this send.
+  public let persistentRetryArmed: Bool
   /// CoreScope visibility check state and observer count for outgoing channel messages.
   public let corescopeState: CorescopeState
   public let corescopeHeard: Int
@@ -69,6 +71,7 @@ public struct MessageFooter: Sendable, Hashable {
     retryAttempt: Int,
     maxRetryAttempts: Int,
     sendCount: Int,
+    persistentRetryArmed: Bool = false,
     corescopeState: CorescopeState = .none,
     corescopeHeard: Int = 0
   ) {
@@ -87,6 +90,7 @@ public struct MessageFooter: Sendable, Hashable {
     self.retryAttempt = retryAttempt
     self.maxRetryAttempts = maxRetryAttempts
     self.sendCount = sendCount
+    self.persistentRetryArmed = persistentRetryArmed
     self.corescopeState = corescopeState
     self.corescopeHeard = corescopeHeard
   }
@@ -110,6 +114,7 @@ public struct MessageFooter: Sendable, Hashable {
       retryAttempt: retryAttempt,
       maxRetryAttempts: maxRetryAttempts,
       sendCount: sendCount,
+      persistentRetryArmed: persistentRetryArmed,
       corescopeState: corescopeState,
       corescopeHeard: corescopeHeard
     )
