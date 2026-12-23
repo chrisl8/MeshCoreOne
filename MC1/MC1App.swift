@@ -26,6 +26,15 @@ struct MC1App: App {
   /// Stages externally opened URLs across launch; see `PendingExternalURL`.
   private let pendingExternalURL = PendingExternalURL()
 
+  /// Opens the on-disk store. Opening succeeds only once protected data is readable, so saved
+  /// settings can be trusted after it. The file check must come first, since opening creates the file.
+  private static func openStore() throws -> ModelContainer {
+    let existingInstall = PersistenceStore.storeFileExists
+    let container = try PersistenceStore.createContainer()
+    CorescopeService.keepFormerDefault(existingInstall: existingInstall)
+    return container
+  }
+
   init() {
     MacSuspendLockMarker.markIfNeeded()
     // Register the bridge synchronously here: a background-launched intent
@@ -47,7 +56,7 @@ struct MC1App: App {
 
     let container: ModelContainer
     do {
-      container = try PersistenceStore.createContainer()
+      container = try Self.openStore()
     } catch {
       logger.error("Container creation failed: \(error)")
 
@@ -56,7 +65,7 @@ struct MC1App: App {
         // Retry once for transient file system issues.
         logger.info("Retrying container creation")
         do {
-          container = try PersistenceStore.createContainer()
+          container = try Self.openStore()
         } catch {
           let nsError = error as NSError
           logger.fault("""
@@ -109,7 +118,7 @@ struct MC1App: App {
           if awaitingDataProtection {
             await waitForProtectedData()
             do {
-              let container = try PersistenceStore.createContainer()
+              let container = try Self.openStore()
               // Tear down the BFU-bootstrap AppState's StoreService listener Task
               // before swapping in the real AppState — otherwise the bootstrap
               // instance's Transaction.updates listener leaks for the process

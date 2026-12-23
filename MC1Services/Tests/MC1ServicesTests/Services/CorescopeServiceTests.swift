@@ -168,10 +168,29 @@ struct CorescopeServiceTests {
     #expect(!harness.fake.requestedPaths.contains { $0.hasSuffix("/messages") })
   }
 
+  @Test(arguments: [
+    (existing: true, saved: nil, expected: CorescopeService.formerDefaultBaseURL),
+    (existing: true, saved: "", expected: ""),
+    (existing: true, saved: "https://other.example", expected: "https://other.example"),
+    (existing: false, saved: nil, expected: nil)
+  ] as [(existing: Bool, saved: String?, expected: String?)])
+  func `only an existing install without a saved URL keeps the former default`(
+    existing: Bool, saved: String?, expected: String?
+  ) throws {
+    let defaults = try #require(UserDefaults(suiteName: "corescope.test.\(UUID().uuidString)"))
+    if let saved { defaults.set(saved, forKey: CorescopeService.baseURLDefaultsKey) }
+
+    CorescopeService.keepFormerDefault(existingInstall: existing, defaults: defaults)
+    #expect(defaults.string(forKey: CorescopeService.baseURLDefaultsKey) == expected)
+
+    // A new install has a store on its second launch, and must stay blank.
+    CorescopeService.keepFormerDefault(existingInstall: true, defaults: defaults)
+    #expect(defaults.string(forKey: CorescopeService.baseURLDefaultsKey) == expected)
+  }
+
   @Test
-  func `a blank URL makes no requests`() async throws {
-    // The fork ships a default instance, so only a blank URL turns the check off.
-    let harness = try await makeHarness(baseURL: "")
+  func `no URL configured makes no requests`() async throws {
+    let harness = try await makeHarness(baseURL: nil)
     let id = try await saveSent(harness, text: "hello", timestamp: 1_700_000_400)
 
     await harness.service.track(messageID: id)

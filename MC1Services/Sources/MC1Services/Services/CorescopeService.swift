@@ -31,8 +31,21 @@ public struct CorescopeEvent: Sendable {
 public actor CorescopeService {
   /// UserDefaults key holding the CoreScope base URL. Empty disables the feature.
   public static let baseURLDefaultsKey = AppStorageKey.corescopeBaseURL.rawValue
-  /// Fork default: Chris's local instance (upstream ships this blank).
-  public static let defaultBaseURL = "https://corescope.mspmesh.org"
+  /// Blank, so a new install contacts no server until the user enters one.
+  public static let defaultBaseURL = ""
+  /// Default through fork build 1.8.0 (3). It was never saved, so existing installs need it written.
+  static let formerDefaultBaseURL = "https://corescope.mspmesh.org"
+  private static let formerDefaultHandledKey = "hasHandledFormerCorescopeDefault"
+
+  /// Runs once. An existing install that relied on the former default keeps it as a saved value.
+  /// A URL the user entered or cleared is left alone. Call only when saved settings are readable.
+  public static func keepFormerDefault(existingInstall: Bool, defaults: UserDefaults = .standard) {
+    guard !defaults.bool(forKey: formerDefaultHandledKey) else { return }
+    if existingInstall, defaults.object(forKey: baseURLDefaultsKey) == nil {
+      defaults.set(formerDefaultBaseURL, forKey: baseURLDefaultsKey)
+    }
+    defaults.set(true, forKey: formerDefaultHandledKey)
+  }
 
   /// Seconds after send at which to poll. The last poll decides `.notSeen`.
   static let defaultPollOffsets: [TimeInterval] = [3, 8, 20, 45, 90]

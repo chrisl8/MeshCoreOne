@@ -256,6 +256,12 @@ public actor PersistenceStore: ModelActor, PersistenceStoreProtocol {
     return try ModelContainer(for: schema, configurations: [configuration])
   }
 
+  /// Whether an earlier launch already created the on-disk store.
+  public static var storeFileExists: Bool {
+    let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false, allowsSave: true)
+    return FileManager.default.fileExists(atPath: configuration.url.path)
+  }
+
   // MARK: - Database Warm-up
 
   /// Forces SwiftData to initialize the database.

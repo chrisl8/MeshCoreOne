@@ -17,9 +17,9 @@ This is [chrisl8's fork](https://github.com/chrisl8/MeshCoreOne) of [MeshCore On
 - **Why did my DM fail?** A sent DM counts the repeaters heard forwarding it, and a failed DM that was heard shows "No ACK" instead of a bare failure.
 - **Failed DMs on the Live Activity**: unseen failed DMs show on the Lock Screen and Dynamic Island as "No ACK".
 - **Keep trying** (circular-arrows toggle beside the compose field): if the DM still has no ACK after the normal retries, it sends up to 3 more times, waiting 2, 4 and 8 minutes. These later sends are prefixed with the original send time. A waiting send also goes out early once the phone has moved about 200 m (needs "Always" location). A footer icon marks these messages, and an orange banner in the Chats list shows one that is still retrying.
-- **CoreScope check for channel messages**: after you send to a channel, the app polls a CoreScope mesh-analyzer site's public API and shows a globe chip with how many times observers heard it, or a warning or offline icon. Works for any channel the site tracks. Set the site URL under Settings > Chat (blank turns it off).
+- **CoreScope check for channel messages**: after you send to a channel, the app polls a CoreScope mesh-analyzer site's public API and shows a globe chip with how many times observers heard it, or a warning or offline icon. Works for any channel the site tracks. Off on new installs; enter a site URL under Settings > Chat to turn it on (blank turns it off).
 
-**Build notes:** `enhanced` uses personal bundle IDs (`net.lofland.mc1`) and compiles out the iOS 27-only swipe-actions API so it builds on Xcode 26.5. Change the bundle IDs in `project.yml` to sign it yourself.
+**Build notes:** `enhanced` uses personal bundle IDs (`net.lofland.mc1`) and needs Xcode 27. Change the bundle IDs in `project.yml` to sign it yourself.
 
 ## Features
 
