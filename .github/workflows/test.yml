@@ -108,6 +108,9 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 15
 
+    permissions:
+      contents: read
+
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -124,14 +127,13 @@ jobs:
       - name: Generate Xcode project
         run: make generate
 
-      - name: Cache Xcode build
-        uses: irgaly/xcode-cache@v1
+      - name: Cache Swift packages
+        uses: actions/cache@v4
         with:
-          key: xcode-deriveddata-${{ github.workflow }}-${{ github.sha }}
+          path: .derivedData/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('project.yml', 'MeshCore/Package.swift', 'MC1Services/Package.swift') }}
           restore-keys: |
-            xcode-deriveddata-${{ github.workflow }}-
-          deriveddata-directory: .derivedData
-          delete-used-deriveddata-cache: true
+            spm-${{ runner.os }}-
 
       - name: Build
         run: |
@@ -140,6 +142,8 @@ jobs:
             -scheme MC1 \
             -destination "generic/platform=iOS Simulator" \
             -derivedDataPath .derivedData \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \

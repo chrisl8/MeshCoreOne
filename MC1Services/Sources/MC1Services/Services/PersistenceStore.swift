@@ -84,6 +84,7 @@ public actor PersistenceStore: ModelActor, PersistenceStoreProtocol {
   var unsavedRxLogInsertCount = 0
   var hasPendingDeferredStoreChanges = false
   var deferredCommitTask: Task<Void, Never>?
+  var hasMigratedLegacyContactAvatars = false
 
   public func flushDeferredWrites() async throws {
     try commitDeferredWrites()
@@ -202,7 +203,8 @@ public actor PersistenceStore: ModelActor, PersistenceStoreProtocol {
     BlockedChannelSender.self,
     PendingRadioErase.self,
     PendingSend.self,
-    RecentlyBlockedMessage.self
+    RecentlyBlockedMessage.self,
+    ContactAvatarRecord.self
   ])
 
   /// Creates a ModelContainer for the app.
@@ -235,7 +237,10 @@ public actor PersistenceStore: ModelActor, PersistenceStoreProtocol {
   /// - v10→v11: Added PendingSend.nextWireAttempt (UInt8, default 0). Existing rows
   ///          migrate to 0 with no backfill from attemptCount, so one in-flight row can replay attempt 0.
   /// - v11→v12: Added Contact Watchlist membership and firmware version.
-  /// - v12→v13: Added PendingSend.maxBackoffRounds, backoffRound (Int, default 0) and notBefore (Date?).
+  /// - v12→v13: Added ContactAvatarRecord (publicKeyHex unique, imageData external storage)
+  ///            and Contact [\.publicKey] index. Contact.avatarImageData remains as a legacy
+  ///            column drained by performContactAvatarMigration().
+  /// - v13→v14 (fork): Added PendingSend.maxBackoffRounds, backoffRound (Int, default 0) and notBefore (Date?).
   ///          Existing rows migrate to 0 and nil, which never back off.
   public static func createContainer(inMemory: Bool = false) throws -> ModelContainer {
     if !inMemory {

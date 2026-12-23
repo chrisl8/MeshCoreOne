@@ -7,23 +7,6 @@ struct AboutSection: View {
 
   var body: some View {
     Section {
-      #if SIDELOAD
-        Link(destination: URL(string: "https://github.com/sponsors/Avi0n")!) {
-          HStack {
-            TintedLabel(L10n.Settings.Support.title, systemImage: "heart")
-            Spacer()
-            Image(systemName: "arrow.up.right")
-              .font(.caption)
-              .foregroundStyle(.tertiary)
-          }
-        }
-        .foregroundStyle(.primary)
-      #else
-        SettingsDetailRow(detail: .support) {
-          TintedLabel(L10n.Settings.Support.title, systemImage: "heart")
-        }
-      #endif
-
       SettingsDetailRow(detail: .feedback) {
         TintedLabel(L10n.Settings.Feedback.title, systemImage: "exclamationmark.bubble")
       }
@@ -50,7 +33,7 @@ struct AboutSection: View {
       }
       .foregroundStyle(.primary)
 
-      Link(destination: URL(string: "https://github.com/Avi0n/MeshCoreOne")!) {
+      Link(destination: URL(string: "https://github.com/MeshCore-One/MeshCoreOne")!) {
         HStack {
           TintedLabel(L10n.Settings.About.github, systemImage: "chevron.left.forwardslash.chevron.right")
           Spacer()

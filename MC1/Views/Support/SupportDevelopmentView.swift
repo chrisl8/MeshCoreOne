@@ -2,12 +2,25 @@ import MC1Services
 import SwiftUI
 
 struct SupportDevelopmentView: View {
+  private enum SupportSheet: Identifiable {
+    case preview(Theme)
+    case thankYou
+
+    var id: String {
+      switch self {
+      case let .preview(theme): "preview-\(theme.id)"
+      case .thankYou: "thankYou"
+      }
+    }
+  }
+
   @Environment(\.appState) private var appState
   @Environment(\.appTheme) private var theme
 
   @State private var hasRetriedThisAppearance = false
   @State private var restoreSuccessTrigger = 0
-  @State private var showPurchaseThanks = false
+  @State private var activeSheet: SupportSheet?
+  @State private var queuedThankYou = false
 
   var body: some View {
     // A `@Bindable` local is required to project `$storeState.errorMessage` from the
@@ -21,7 +34,10 @@ struct SupportDevelopmentView: View {
         PendingPurchaseBanner()
       }
 
-      ThemesPurchaseSection(onPurchaseSucceeded: presentPurchaseThanks)
+      ThemesPurchaseSection(
+        onSelectTheme: { activeSheet = .preview($0) },
+        onPurchaseSucceeded: presentPurchaseThanks
+      )
       ContributionsSection(onPurchaseSucceeded: presentPurchaseThanks)
       restoreSection(storeState)
       RefundLinkSection()
@@ -30,13 +46,29 @@ struct SupportDevelopmentView: View {
     .themedCanvas(theme)
     .navigationTitle(L10n.Settings.Support.title)
     .navigationBarTitleDisplayMode(.inline)
-    .errorAlert($storeState.errorMessage, retryAction: { Task { await storeState.service.load() } })
+    .errorAlert(
+      Binding(
+        get: { activeSheet == nil ? storeState.errorMessage : nil },
+        set: { storeState.errorMessage = $0 }
+      ),
+      retryAction: { Task { await storeState.service.load() } }
+    )
     .sensoryFeedback(.success, trigger: restoreSuccessTrigger)
-    .sheet(isPresented: $showPurchaseThanks) {
-      PurchaseThankYouSheet()
+    .sheet(item: $activeSheet, onDismiss: presentQueuedThankYou) { sheet in
+      switch sheet {
+      case let .preview(theme):
+        ThemePreviewSheet(theme: theme) {
+          queuedThankYou = true
+        }
+      case .thankYou:
+        PurchaseThankYouSheet()
+      }
     }
     .onChange(of: storeState.service.ownedThemeIDs) {
       storeState.reconcilePendingPurchase()
+    }
+    .onChange(of: storeState.service.loadAttemptCount) {
+      storeState.reconcileCatalogLoadError()
     }
     .onChange(of: storeState.restoreState) { _, newValue in
       if newValue == .completed { restoreSuccessTrigger += 1 }
@@ -53,7 +85,10 @@ struct SupportDevelopmentView: View {
         Task { await storeState.service.load() }
       }
     }
-    .onDisappear { hasRetriedThisAppearance = false }
+    .onDisappear {
+      hasRetriedThisAppearance = false
+      storeState.errorMessage = nil
+    }
   }
 
   /// Called after a verified immediate purchase. Defers one turn so list rebuild and any
@@ -61,8 +96,16 @@ struct SupportDevelopmentView: View {
   private func presentPurchaseThanks() {
     Task { @MainActor in
       await Task.yield()
-      showPurchaseThanks = true
+      if activeSheet == nil {
+        activeSheet = .thankYou
+      }
     }
+  }
+
+  private func presentQueuedThankYou() {
+    guard queuedThankYou else { return }
+    queuedThankYou = false
+    activeSheet = .thankYou
   }
 
   private func restoreSection(_ storeState: StoreState) -> some View {

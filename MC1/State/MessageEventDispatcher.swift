@@ -178,28 +178,45 @@ final class MessageEventDispatcher {
       for await event in events {
         guard let appState, !Task.isCancelled, context.isCurrent(appState.connectionManager) else { return }
         switch event {
-        case let .statusResolved(messageID, status, roundTripTime):
-          if status == .sent { Task { await corescopeService.track(messageID: messageID) } }
-          stream.send(.messageStatusResolved(messageID: messageID, status: status, roundTripTime: roundTripTime))
-        case let .resent(messageID):
+        case let .statusResolved(messageID, .sent, _, _), let .resent(messageID):
           Task { await corescopeService.track(messageID: messageID) }
-          stream.send(.messageResent(messageID: messageID))
-        case let .retrying(messageID, attempt, maxAttempts):
-          stream.send(.messageRetrying(messageID: messageID, attempt: attempt, maxAttempts: maxAttempts))
-        case let .routingChanged(contactID, isFlood):
-          stream.send(.routingChanged(contactID: contactID, isFlood: isFlood))
-        case let .failed(messageID):
-          stream.send(.messageFailed(messageID: messageID))
+        default:
+          break
+        }
+        if let mapped = Self.mapMessageStatusEvent(event) {
+          stream.send(mapped)
+        }
+        if case .failed = event {
           // The Live Activity shows unseen failed DMs, so a new failure must refresh it.
           appState.refreshConversations()
-        case let .reactionAccepted(messageID, summary):
-          stream.send(.reactionReceived(messageID: messageID, summary: summary))
-        case .backoffScheduled:
-          // The `.retrying` event sent alongside already updates the bubble.
-          break
         }
       }
     }
     tasks.append(task)
+  }
+
+  static func mapMessageStatusEvent(_ event: MessageStatusEvent) -> MessageEvent? {
+    switch event {
+    case let .statusResolved(messageID, status, roundTripTime, timestampUpdated):
+      .messageStatusResolved(
+        messageID: messageID,
+        status: status,
+        roundTripTime: roundTripTime,
+        timestampUpdated: timestampUpdated
+      )
+    case let .resent(messageID):
+      .messageResent(messageID: messageID)
+    case let .retrying(messageID, attempt, maxAttempts):
+      .messageRetrying(messageID: messageID, attempt: attempt, maxAttempts: maxAttempts)
+    case let .routingChanged(contactID, isFlood):
+      .routingChanged(contactID: contactID, isFlood: isFlood)
+    case let .failed(messageID):
+      .messageFailed(messageID: messageID)
+    case let .reactionAccepted(messageID, summary):
+      .reactionReceived(messageID: messageID, summary: summary)
+    case .backoffScheduled:
+      // The `.retrying` event sent alongside already updates the bubble.
+      nil
+    }
   }
 }

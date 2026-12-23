@@ -103,7 +103,7 @@ final class PendingSendTracker {
 
   private func handle(_ event: MessageStatusEvent) async {
     switch event {
-    case let .statusResolved(messageID, status, _):
+    case let .statusResolved(messageID, status, _, _):
       switch status {
       case .sent: update(messageID: messageID) { $0.phase = .sent }
       case .delivered, .failed: finish(messageID: messageID)

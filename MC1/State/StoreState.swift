@@ -9,33 +9,40 @@ import SwiftUI
 @MainActor
 final class StoreState {
   let service: StoreService
+  private let defaults: UserDefaults
 
   var errorMessage: String?
   var restoreState: RestoreState = .idle
   var pendingPurchase: PendingPurchase?
+  private var persistedHasTipped: Bool
+
+  var hasTipped: Bool {
+    persistedHasTipped || service.hasTipPurchaseHistory
+  }
+
+  var ownsAllThemes: Bool {
+    service.ownedThemeIDs.isSuperset(of: StoreCatalog.Theme.bundledThemeIDs)
+  }
+
+  var hasSupported: Bool {
+    ownsAllThemes || hasTipped
+  }
 
   /// Persisted so purchase diagnostics reach the Settings "Export Debug Logs" output for
   /// triaging failures reported from TestFlight. `StoreService` logs the StoreKit-side flow;
   /// this logs the view-driven entry, guards, and outcome.
   private let logger = PersistentLogger(subsystem: "com.mc1", category: "Store")
 
-  init(service: StoreService) {
+  init(service: StoreService, defaults: UserDefaults = .standard) {
     self.service = service
-    // Out-of-band consumable resolution: an Ask-to-Buy-approved tip is finished by
-    // `applyTransactionUpdate` but does not enter `ownedThemeIDs`, so `reconcilePendingPurchase`
-    // (which only checks ownership) cannot clear the pending banner. This callback fires
-    // after the tip's `transaction.finish()` so the banner clears immediately.
+    self.defaults = defaults
+    persistedHasTipped = defaults.bool(forKey: AppStorageKey.hasTipped.rawValue)
+    // Consumable tips never enter ownedThemeIDs, so record tip state and clear matching
+    // pending banners here after transaction.finish().
     service.onConsumablePurchased = { [weak self] productID in
       guard let self else { return }
+      recordTipIfNeeded(productID: productID)
       if pendingPurchase?.productID == productID { pendingPurchase = nil }
-    }
-    // Surface load failures as an alert so the user can see why the catalog didn't load
-    // (network down, etc.) and use the `ErrorAlertModifier` retry button. Without this,
-    // a failed initial load is silent — the Support screen shows disabled '—' buttons
-    // with no signal that retry is the right action.
-    service.onLoadStateFailed = { [weak self] in
-      guard let self else { return }
-      errorMessage = localizedMessage(for: .productsNotLoaded)
     }
   }
 
@@ -73,6 +80,7 @@ final class StoreState {
         // Clear pendingPurchase only when the just-completed product matches; an unrelated
         // .purchased (e.g. tipping Coffee while Ember Ask-to-Buy is still in flight) must
         // not wipe a banner for a different in-flight purchase.
+        recordTipIfNeeded(productID: productID)
         if pendingPurchase?.productID == productID { pendingPurchase = nil }
         return true
       case .userCancelled:
@@ -125,6 +133,23 @@ final class StoreState {
       ? owned.isSuperset(of: StoreCatalog.Theme.bundledThemeIDs)
       : owned.contains(pending.productID)
     if isResolved { pendingPurchase = nil }
+  }
+
+  func reconcileCatalogLoadError() {
+    switch service.loadState {
+    case .failed:
+      errorMessage = localizedMessage(for: .productsNotLoaded)
+    case .loaded:
+      errorMessage = nil
+    case .idle, .loading:
+      break
+    }
+  }
+
+  private func recordTipIfNeeded(productID: String) {
+    guard StoreCatalog.Tip.all.contains(productID), !persistedHasTipped else { return }
+    persistedHasTipped = true
+    defaults.set(true, forKey: AppStorageKey.hasTipped.rawValue)
   }
 
   /// Internal (not private) as a testability seam (see `StoreStateErrorMappingTests`).

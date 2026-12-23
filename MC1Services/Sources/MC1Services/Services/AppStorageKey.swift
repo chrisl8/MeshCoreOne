@@ -36,6 +36,7 @@ public enum AppStorageKey: String {
   case tracePathViewMode
   case mapStyleSelection
   case mapShowLabels
+  case mapShowGrid
   case mapClusteringEnabled
   case mapNorthLocked
   case showDiscoveredNodesOnMap
@@ -68,6 +69,7 @@ public enum AppStorageKey: String {
   case lastStaleCleanupDate
   case frequentEmojis
   case recentReactionEmojis
+  case quickRepliesPreferences
   case isDemoModeUnlocked
   case isDemoModeEnabled
   /// Intentionally device-local: not registered in BackupUserDefaults so restored
@@ -78,6 +80,9 @@ public enum AppStorageKey: String {
   case collectDebugLogs
   /// Intentionally device-local: a display preference for the Pixel Paint canvas, not registered in `BackupUserDefaults`.
   case pixelPaintShowsGrid
+  /// Intentionally device-local: tracks whether this device completed a tip so Settings can
+  /// soften its support subtitle without altering the backup wire format.
+  case hasTipped
 
   // Notification toggles read by NotificationPreferences and
   // NotificationPreferencesStore; all share defaultNotificationEnabled.
@@ -92,6 +97,7 @@ public enum AppStorageKey: String {
   case notificationSoundEnabled
   case notificationBadgeEnabled
   case notifyLowBattery
+  case lowBatteryThreshold
 
   public static let defaultShowIncomingPath: Bool = false
   public static let defaultShowIncomingHopCount: Bool = false
@@ -105,6 +111,7 @@ public enum AppStorageKey: String {
   public static let defaultReplyWithQuote: Bool = false
   public static let defaultShowMapPreviewThumbnails: Bool = true
   public static let defaultMapShowLabels: Bool = true
+  public static let defaultMapShowGrid: Bool = false
   public static let defaultMapClusteringEnabled: Bool = true
   public static let defaultMapNorthLocked: Bool = false
   public static let defaultShowDiscoveredNodesOnMap: Bool = false
@@ -117,6 +124,7 @@ public enum AppStorageKey: String {
   public static let defaultTranslationOffersEnabled: Bool = true
   public static let defaultLiveActivityEnabled: Bool = true
   public static let defaultPixelPaintShowsGrid: Bool = true
+  public static let defaultHasTipped: Bool = false
   /// Days before a non-favorite node is auto-deleted; 0 disables cleanup.
   public static let defaultAutoDeleteStaleNodesDays: Int = 0
   public static let defaultDMDirectAttempts: Int = DMSendBudget.defaultDirectAttempts
@@ -126,4 +134,5 @@ public enum AppStorageKey: String {
   public static let defaultLastStaleCleanupDate: Double = 0
   /// Shared default for every notification toggle case.
   public static let defaultNotificationEnabled: Bool = true
+  public static let defaultLowBatteryThreshold: Int = LowBatteryAlertPolicy.defaultThreshold
 }

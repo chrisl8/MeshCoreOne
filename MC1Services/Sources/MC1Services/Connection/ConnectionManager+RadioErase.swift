@@ -82,7 +82,7 @@ extension ConnectionManager {
           // The radio usually reboots before it can acknowledge the command.
           do {
             try await settings.factoryReset()
-            try await Task.sleep(for: Self.factoryResetRebootGracePeriod)
+            try await reconnectionClock.sleep(for: Self.factoryResetRebootGracePeriod)
           } catch {
             logger.info("Factory reset response interrupted: \(error.localizedDescription)")
           }
