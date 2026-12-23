@@ -113,6 +113,12 @@ public extension PersistenceStore {
       // A new burst starts its own attempt count; the footer shows it while awaiting an ACK.
       message.retryAttempt = 0
       message.maxRetryAttempts = 0
+      // Echoes of the earlier send say nothing about this one.
+      message.heardRepeats = 0
+      let repeatPredicate = #Predicate<MessageRepeat> { $0.messageID == scopedMessageID }
+      for heard in try modelContext.fetch(FetchDescriptor(predicate: repeatPredicate)) {
+        modelContext.delete(heard)
+      }
       if message.status != .delivered {
         message.status = .pending
       }
@@ -413,6 +419,7 @@ public extension PersistenceStore {
     policy: DMBackoffPolicy,
     now: Date
   ) async throws -> DMBackoffPlan? {
+    try commitDeferredWrites()
     guard let expectedDeadline, let row = try pendingSendRow(id: pendingSendID),
           row.kind == .dm, row.ackDeadline == expectedDeadline,
           row.backoffRound < row.maxBackoffRounds else { return nil }
@@ -456,6 +463,7 @@ public extension PersistenceStore {
     let predicate = #Predicate<PendingSend> { row in
       row.radioID == scopedRadioID && row.ackDeadline == nil && row.backoffRound > 0
     }
+    try commitDeferredWrites()
     var advanced: [UUID] = []
     for row in try modelContext.fetch(FetchDescriptor(predicate: predicate)) {
       guard row.kind == .dm, let notBefore = row.notBefore, notBefore > now else { continue }
@@ -511,7 +519,12 @@ public extension PersistenceStore {
         }
       }
       let nextCount = (row.attemptCount ?? Self.initialAttemptCount) + 1
-      row.attemptCount = nextCount
+      // A backoff round still holds the previous packet's attempt byte. Its count is saved with the new
+      // timestamp in `commitOutgoingDirectMessageTimestamp`, so an earlier failure starts the round over.
+      let isUncommittedBackoffRound = row.kind == .dm && row.notBefore != nil && nextCount == 1
+      if !isUncommittedBackoffRound {
+        row.attemptCount = nextCount
+      }
       #if DEBUG
         try pendingSendAttemptSaveFaultInjection?(messageID)
       #endif

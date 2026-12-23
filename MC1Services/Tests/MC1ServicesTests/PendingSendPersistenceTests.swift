@@ -299,6 +299,27 @@ struct PendingSendPersistenceTests {
     #expect(assigned == 1, "Replacing the only row for the radio starts fresh at 1")
   }
 
+  @Test
+  func `replacePendingSendForRetry clears repeats heard for the earlier send`() async throws {
+    let store = try makeStore()
+    let radioID = UUID()
+    let messageID = UUID()
+    let contactID = UUID()
+    try await store.saveMessage(makeOutgoingDM(id: messageID, radioID: radioID, contactID: contactID, status: .failed))
+    try await store.saveMessageRepeat(MessageRepeatDTO(
+      messageID: messageID, receivedAt: Date(), pathNodes: Data([0xAB]), pathLength: 1,
+      snr: nil, rssi: nil, rxLogEntryID: nil
+    ))
+    _ = try await store.incrementMessageHeardRepeats(id: messageID)
+
+    _ = try await store.replacePendingSendForRetry(messageID: messageID, dto: PendingSendDTO(
+      envelope: DirectMessageEnvelope(messageID: messageID, contactID: contactID), radioID: radioID
+    ))
+
+    #expect(try await store.fetchMessage(id: messageID)?.heardRepeats == 0)
+    #expect(try await store.fetchMessageRepeats(messageID: messageID).isEmpty)
+  }
+
   /// A manual retry starts a new burst, so the footer must not show the old burst's count.
   @Test
   func `replacePendingSendForRetry clears the previous attempt count`() async throws {

@@ -32,7 +32,11 @@ private extension View {
   @ViewBuilder
   func toggleBackground(isArmed: Bool) -> some View {
     if #available(iOS 26.0, *) {
-      glassEffect(isArmed ? .regular.tint(.orange).interactive() : .regular.interactive(), in: .circle)
+      // Interactive glass crashes on Mac when it receives mouse-wheel events.
+      glassEffect(
+        (isArmed ? Glass.regular.tint(.orange) : .regular).interactive(!ProcessInfo.processInfo.isiOSAppOnMac),
+        in: .circle
+      )
     } else {
       background(isArmed ? Color.orange : Color(.systemGray5), in: Circle())
     }

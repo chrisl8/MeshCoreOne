@@ -535,6 +535,14 @@ public extension PersistenceStore {
     if replacedTimestamp != nil {
       message.status = .pending
     }
+    // The attempt byte belongs to the replaced timestamp. Reset it in the same save.
+    let queuedPredicate = #Predicate<PendingSend> { row in
+      row.messageID == targetID && row.ackDeadline == nil
+    }
+    if let row = try modelContext.fetch(FetchDescriptor(predicate: queuedPredicate)).first {
+      row.nextWireAttempt = 0
+      row.attemptCount = max(row.attemptCount ?? 0, 1)
+    }
     do {
       try modelContext.save()
     } catch {

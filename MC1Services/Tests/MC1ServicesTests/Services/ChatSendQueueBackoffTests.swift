@@ -164,4 +164,47 @@ struct ChatSendQueueBackoffTests {
     #expect(await harness.session.sendMessageInvocations.count == 1)
     await harness.queue.shutdown()
   }
+
+  /// Leaves the row waiting on a backoff round, with the attempt byte of a spent burst.
+  private func scheduleRoundAfterSpentBurst(_ harness: Harness) async throws -> UUID {
+    let row = try #require(await harness.store.fetchPendingSends(radioID: harness.radioID).first)
+    let deadline = Date()
+    try await harness.store.upsertPendingSend(PendingSendDTO(
+      id: row.id, radioID: row.radioID, messageID: row.messageID, kind: .dm, contactID: row.contactID,
+      channelIndex: nil, isResend: false, messageText: "", messageTimestamp: 0, localNodeName: nil,
+      sequence: row.sequence, enqueuedAt: row.enqueuedAt, attemptCount: 1,
+      nextWireAttempt: AckCodeBuilder.attemptCount, ackCodes: [Data([1, 2, 3, 4])], ackSentAt: deadline,
+      ackDeadline: deadline, maxBackoffRounds: 2
+    ))
+    let plan = try await harness.store.scheduleBackoffRetry(
+      pendingSendID: row.id, expectedDeadline: deadline, policy: DMBackoffPolicy(baseInterval: 0), now: deadline
+    )
+    #expect(plan?.round == 1)
+    #expect(try await harness.store.pendingSendWireAttempt(id: row.id) == AckCodeBuilder.attemptCount)
+    return row.id
+  }
+
+  @Test
+  func `a round that fails before its timestamp is saved starts over on a new timestamp`() async throws {
+    let harness = try await makeHarness(maxBackoffRounds: 2)
+    _ = try await scheduleRoundAfterSpentBurst(harness)
+    let first = try #require(await harness.store.preparePendingSendAttempt(messageID: harness.messageID))
+    #expect(first.attemptCount == 1)
+    // Nothing was committed, so the next drain must still see a first attempt.
+    let second = try #require(await harness.store.preparePendingSendAttempt(messageID: harness.messageID))
+    #expect(second.attemptCount == 1)
+    await harness.queue.shutdown()
+  }
+
+  @Test
+  func `saving a round's timestamp clears the spent attempt byte and keeps the timestamp on replay`() async throws {
+    let harness = try await makeHarness(maxBackoffRounds: 2)
+    let rowID = try await scheduleRoundAfterSpentBurst(harness)
+    _ = try await harness.store.preparePendingSendAttempt(messageID: harness.messageID)
+    _ = try await harness.store.commitOutgoingDirectMessageTimestamp(id: harness.messageID, timestamp: 1234)
+    #expect(try await harness.store.pendingSendWireAttempt(id: rowID) == 0)
+    let replay = try #require(await harness.store.preparePendingSendAttempt(messageID: harness.messageID))
+    #expect(replay.attemptCount == 2)
+    await harness.queue.shutdown()
+  }
 }

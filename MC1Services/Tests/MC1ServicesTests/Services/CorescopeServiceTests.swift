@@ -169,8 +169,9 @@ struct CorescopeServiceTests {
   }
 
   @Test
-  func `no URL configured makes no requests`() async throws {
-    let harness = try await makeHarness(baseURL: nil)
+  func `a blank URL makes no requests`() async throws {
+    // The fork ships a default instance, so only a blank URL turns the check off.
+    let harness = try await makeHarness(baseURL: "")
     let id = try await saveSent(harness, text: "hello", timestamp: 1_700_000_400)
 
     await harness.service.track(messageID: id)
